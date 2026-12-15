@@ -11,14 +11,14 @@ use std::path::PathBuf;
 use std::str::from_utf8;
 
 use object::pe::{
-    IMAGE_FILE_32BIT_MACHINE, IMAGE_REL_AMD64_ADDR32NB, IMAGE_REL_ARM_ADDR32NB,
-    IMAGE_REL_ARM64_ADDR32NB, IMAGE_REL_I386_DIR32NB, IMAGE_SCN_ALIGN_2BYTES,
-    IMAGE_SCN_ALIGN_4BYTES, IMAGE_SCN_ALIGN_8BYTES, IMAGE_SCN_CNT_INITIALIZED_DATA,
-    IMAGE_SCN_LNK_INFO, IMAGE_SCN_LNK_REMOVE, IMAGE_SCN_MEM_READ, IMAGE_SCN_MEM_WRITE,
-    IMAGE_SYM_CLASS_EXTERNAL, IMAGE_SYM_CLASS_NULL, IMAGE_SYM_CLASS_SECTION,
+    FileFlags, IMAGE_FILE_32BIT_MACHINE, IMAGE_FILE_MACHINE_UNKNOWN, IMAGE_REL_AMD64_ADDR32NB,
+    IMAGE_REL_ARM_ADDR32NB, IMAGE_REL_ARM64_ADDR32NB, IMAGE_REL_I386_DIR32NB,
+    IMAGE_SCN_ALIGN_2BYTES, IMAGE_SCN_ALIGN_4BYTES, IMAGE_SCN_ALIGN_8BYTES,
+    IMAGE_SCN_CNT_INITIALIZED_DATA, IMAGE_SCN_LNK_INFO, IMAGE_SCN_LNK_REMOVE, IMAGE_SCN_MEM_READ,
+    IMAGE_SCN_MEM_WRITE, IMAGE_SYM_CLASS_EXTERNAL, IMAGE_SYM_CLASS_NULL, IMAGE_SYM_CLASS_SECTION,
     IMAGE_SYM_CLASS_STATIC, IMAGE_SYM_CLASS_WEAK_EXTERNAL, IMAGE_WEAK_EXTERN_SEARCH_ALIAS,
     ImageFileHeader, ImageImportDescriptor, ImageRelocation, ImageSectionHeader, ImageSymbol,
-    ImportObjectHeader,
+    ImportObjectFlags, ImportObjectHeader, Machine, RelocationType, SymbolType,
 };
 use object::pod::bytes_of;
 
@@ -156,7 +156,9 @@ fn apply_name_type(import_type: ImportNameType, name: &str) -> &str {
     }
 }
 
-fn get_img_rel_relocation(machine: MachineTypes) -> object::U16<object::LittleEndian> {
+fn get_img_rel_relocation(
+    machine: MachineTypes,
+) -> object::U16<object::LittleEndian, RelocationType> {
     u16!(match machine {
         MachineTypes::AMD64 => IMAGE_REL_AMD64_ADDR32NB,
         MachineTypes::ARMNT => IMAGE_REL_ARM_ADDR32NB,
@@ -297,7 +299,7 @@ impl<'a> ObjectFactory<'a> {
 
         // COFF Header
         let header = ImageFileHeader {
-            machine: u16!(self.native_machine.into()),
+            machine: u16!(Machine(self.native_machine.into())),
             number_of_sections: u16!(NUMBER_OF_SECTIONS.try_into().unwrap()),
             time_date_stamp: u32!(0),
             pointer_to_symbol_table: u32!((size_of::<ImageFileHeader>() + (NUMBER_OF_SECTIONS * size_of::<ImageSectionHeader>()) +
@@ -309,7 +311,7 @@ impl<'a> ObjectFactory<'a> {
             number_of_symbols: u32!(NUMBER_OF_SYMBOLS.try_into().unwrap()),
             size_of_optional_header: u16!(0),
             characteristics: u16!(if self.is_64_bit() {
-                0
+                FileFlags(0)
             } else {
                 IMAGE_FILE_32BIT_MACHINE
             }),
@@ -424,7 +426,7 @@ impl<'a> ObjectFactory<'a> {
                 name: [0; 8],
                 value: u32!(0),
                 section_number: u16!(1),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_EXTERNAL,
                 number_of_aux_symbols: 0,
             },
@@ -432,7 +434,7 @@ impl<'a> ObjectFactory<'a> {
                 name: *b".idata$2",
                 value: u32!(0),
                 section_number: u16!(1),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_SECTION,
                 number_of_aux_symbols: 0,
             },
@@ -440,7 +442,7 @@ impl<'a> ObjectFactory<'a> {
                 name: *b".idata$6",
                 value: u32!(0),
                 section_number: u16!(2),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_STATIC,
                 number_of_aux_symbols: 0,
             },
@@ -448,7 +450,7 @@ impl<'a> ObjectFactory<'a> {
                 name: *b".idata$4",
                 value: u32!(0),
                 section_number: u16!(0),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_SECTION,
                 number_of_aux_symbols: 0,
             },
@@ -456,7 +458,7 @@ impl<'a> ObjectFactory<'a> {
                 name: *b".idata$5",
                 value: u32!(0),
                 section_number: u16!(0),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_SECTION,
                 number_of_aux_symbols: 0,
             },
@@ -464,7 +466,7 @@ impl<'a> ObjectFactory<'a> {
                 name: [0; 8],
                 value: u32!(0),
                 section_number: u16!(0),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_EXTERNAL,
                 number_of_aux_symbols: 0,
             },
@@ -472,7 +474,7 @@ impl<'a> ObjectFactory<'a> {
                 name: [0; 8],
                 value: u32!(0),
                 section_number: u16!(0),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_EXTERNAL,
                 number_of_aux_symbols: 0,
             },
@@ -522,7 +524,7 @@ impl<'a> ObjectFactory<'a> {
 
         // COFF Header
         let header = ImageFileHeader {
-            machine: u16!(self.native_machine.into()),
+            machine: u16!(Machine(self.native_machine.into())),
             number_of_sections: u16!(NUMBER_OF_SECTIONS.try_into().unwrap()),
             time_date_stamp: u32!(0),
             pointer_to_symbol_table: u32!((size_of::<ImageFileHeader>() + (NUMBER_OF_SECTIONS * size_of::<ImageSectionHeader>()) +
@@ -531,7 +533,7 @@ impl<'a> ObjectFactory<'a> {
             number_of_symbols: u32!(NUMBER_OF_SYMBOLS.try_into().unwrap()),
             size_of_optional_header: u16!(0),
             characteristics: u16!(if self.is_64_bit() {
-                0
+                FileFlags(0)
             } else {
                 IMAGE_FILE_32BIT_MACHINE
             }),
@@ -578,7 +580,7 @@ impl<'a> ObjectFactory<'a> {
             name: [0; 8],
             value: u32!(0),
             section_number: u16!(1),
-            typ: u16!(0),
+            typ: u16!(SymbolType(0)),
             storage_class: IMAGE_SYM_CLASS_EXTERNAL,
             number_of_aux_symbols: 0,
         }];
@@ -607,7 +609,7 @@ impl<'a> ObjectFactory<'a> {
 
         // COFF Header
         let header = ImageFileHeader {
-            machine: u16!(self.native_machine.into()),
+            machine: u16!(Machine(self.native_machine.into())),
             number_of_sections: u16!(NUMBER_OF_SECTIONS.try_into().unwrap()),
             time_date_stamp: u32!(0),
             pointer_to_symbol_table: u32!((size_of::<ImageFileHeader>() + (NUMBER_OF_SECTIONS * size_of::<ImageSectionHeader>()) +
@@ -618,7 +620,7 @@ impl<'a> ObjectFactory<'a> {
             number_of_symbols: u32!(NUMBER_OF_SYMBOLS.try_into().unwrap()),
             size_of_optional_header: u16!(0),
             characteristics: u16!(if self.is_64_bit() {
-                0
+                FileFlags(0)
             } else {
                 IMAGE_FILE_32BIT_MACHINE
             }),
@@ -691,7 +693,7 @@ impl<'a> ObjectFactory<'a> {
             name: [0; 8],
             value: u32!(0),
             section_number: u16!(1),
-            typ: u16!(0),
+            typ: u16!(SymbolType(0)),
             storage_class: IMAGE_SYM_CLASS_EXTERNAL,
             number_of_aux_symbols: 0,
         }];
@@ -729,14 +731,14 @@ impl<'a> ObjectFactory<'a> {
 
         // Write short import library.
         let imp = ImportObjectHeader {
-            sig1: u16!(0),
+            sig1: u16!(IMAGE_FILE_MACHINE_UNKNOWN),
             sig2: u16!(0xFFFF),
             version: u16!(0),
-            machine: u16!(machine.into()),
+            machine: u16!(Machine(machine.into())),
             time_date_stamp: u32!(0),
             size_of_data: u32!(imp_size.try_into().unwrap()),
             ordinal_or_hint: u16!(ordinal),
-            name_type: u16!((u16::from(name_type) << 2) | u16::from(import_type)),
+            name_type: u16!(ImportObjectFlags::new(import_type.into(), name_type.into())),
         };
         buf.write_all(bytes_of(&imp))?;
 
@@ -771,7 +773,7 @@ impl<'a> ObjectFactory<'a> {
 
         // COFF Header
         let header = ImageFileHeader {
-            machine: u16!(machine.into()),
+            machine: u16!(Machine(machine.into())),
             number_of_sections: u16!(NUMBER_OF_SECTIONS.try_into().unwrap()),
             time_date_stamp: u32!(0),
             pointer_to_symbol_table: u32!(
@@ -782,7 +784,7 @@ impl<'a> ObjectFactory<'a> {
             ),
             number_of_symbols: u32!(NUMBER_OF_SYMBOLS.try_into().unwrap()),
             size_of_optional_header: u16!(0),
-            characteristics: u16!(0),
+            characteristics: u16!(FileFlags(0)),
         };
         buffer.write_all(bytes_of(&header))?;
 
@@ -807,7 +809,7 @@ impl<'a> ObjectFactory<'a> {
                 name: *b"@comp.id",
                 value: u32!(0),
                 section_number: u16!(0xFFFF),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_STATIC,
                 number_of_aux_symbols: 0,
             },
@@ -815,7 +817,7 @@ impl<'a> ObjectFactory<'a> {
                 name: *b"@feat.00",
                 value: u32!(0),
                 section_number: u16!(0xFFFF),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_STATIC,
                 number_of_aux_symbols: 0,
             },
@@ -823,7 +825,7 @@ impl<'a> ObjectFactory<'a> {
                 name: [0; 8],
                 value: u32!(0),
                 section_number: u16!(0),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_EXTERNAL,
                 number_of_aux_symbols: 0,
             },
@@ -831,15 +833,15 @@ impl<'a> ObjectFactory<'a> {
                 name: [0; 8],
                 value: u32!(0),
                 section_number: u16!(0),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_WEAK_EXTERNAL,
                 number_of_aux_symbols: 1,
             },
             ImageSymbol {
-                name: [2, 0, 0, 0, IMAGE_WEAK_EXTERN_SEARCH_ALIAS as u8, 0, 0, 0],
+                name: [2, 0, 0, 0, IMAGE_WEAK_EXTERN_SEARCH_ALIAS.0 as u8, 0, 0, 0],
                 value: u32!(0),
                 section_number: u16!(0),
-                typ: u16!(0),
+                typ: u16!(SymbolType(0)),
                 storage_class: IMAGE_SYM_CLASS_NULL,
                 number_of_aux_symbols: 0,
             },
