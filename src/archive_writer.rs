@@ -121,7 +121,14 @@ fn print_gnu_small_member_header<W: Write>(
     perms: u32,
     size: u64,
 ) -> io::Result<()> {
-    write!(w, "{:<16}", name + "/")?;
+    // The name field is 16 bytes; format padding counts characters, so pad
+    // by byte length to keep non-ASCII names (e.g. `é.o`) at 60 bytes total.
+    let mut name = name;
+    name.push('/');
+    w.write_all(name.as_bytes())?;
+    for _ in name.len()..16 {
+        w.write_all(b" ")?;
+    }
     print_rest_of_member_header(w, mtime, uid, gid, perms, size)
 }
 
@@ -1286,5 +1293,15 @@ mod tests {
     #[cfg(target_pointer_width = "64")]
     fn next_member_offset_len_over_u32() {
         assert!(next_member_offset(0, u32::MAX as usize + 1).is_err());
+    }
+
+    #[test]
+    fn gnu_small_member_header_pads_name_by_bytes() {
+        for name in ["e.o", "é.o"] {
+            let mut buf = Vec::new();
+            print_gnu_small_member_header(&mut buf, name.to_string(), 0, 0, 0, 0, 4).unwrap();
+            assert_eq!(buf.len(), 60, "{name}");
+            assert!(buf.starts_with(name.as_bytes()), "{name}");
+        }
     }
 }
