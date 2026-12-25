@@ -58,10 +58,9 @@ pub(crate) fn get_short_import_symbol(
     let demangled_name = is_ec
         .then(|| get_arm64ec_demangled_function_name(from_utf8(name).unwrap()))
         .flatten()
-        .map_or_else(
-            || Cow::Borrowed(name),
-            |demangled_name| Cow::Owned(demangled_name.into_bytes()),
-        );
+        .map_or(Cow::Borrowed(name), |demangled_name| {
+            Cow::Owned(demangled_name.into_bytes())
+        });
 
     // Import symbol is first.
     const IMP_PREFIX: &[u8] = b"__imp_";
